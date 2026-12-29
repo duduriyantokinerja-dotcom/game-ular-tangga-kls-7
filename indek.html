@@ -1,0 +1,2147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Snakes & Ladders: My School Activities (Grade 7)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D Interactive Board, Snakes, Ladders, Dice & Pawns -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Fredoka & Plus Jakarta Sans for playful yet clear classroom legibility -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp IFP icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --font-display: 'Fredoka', sans-serif;
+            --font-body: 'Plus Jakarta Sans', sans-serif;
+        }
+        html, body {
+            font-family: var(--font-body);
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            position: fixed;
+            inset: 0;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            overscroll-behavior: none;
+            background: #0f172a;
+        }
+        h1, h2, h3, .font-display {
+            font-family: var(--font-display);
+        }
+        /* Custom 3D-style IFP tactile buttons */
+        .btn-ifp {
+            transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28);
+        }
+        .btn-ifp:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+        }
+        .btn-ifp:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Pulse glow for active player & roll button */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7), 0 8px 0 #b45309; }
+            50% { box-shadow: 0 0 25px 8px rgba(250, 204, 21, 0.9), 0 8px 0 #b45309; }
+        }
+        .animate-roll-ready {
+            animation: pulseGlow 1.8s infinite;
+        }
+
+        /* Floating animation for modals */
+        @keyframes popIn {
+            0% { transform: scale(0.92) translateY(12px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .modal-pop {
+            animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            z-index: 1;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* Confetti canvas overlay */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 60;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-800">
+
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container"></div>
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- ===================================================================== -->
+    <!-- 1. SETUP SCREEN (ZERO-SCROLL LOCKED 100dvh FOR IFP)                    -->
+    <!-- ===================================================================== -->
+    <div id="setup-screen" class="fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden flex flex-col justify-between bg-gradient-to-br from-indigo-900/95 via-blue-900/95 to-emerald-900/95 backdrop-blur-md p-3 md:p-5">
+        <div class="flex-1 min-h-0 flex items-center justify-center">
+            <div class="bg-white rounded-3xl shadow-2xl max-w-6xl w-full max-h-full p-4 md:p-6 border-4 border-amber-400 modal-pop flex flex-col justify-between overflow-hidden">
+                <!-- Header -->
+                <div class="flex items-center justify-between border-b-2 border-slate-100 pb-3 mb-3 gap-3 shrink-0">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-white text-2xl md:text-3xl shadow-lg shrink-0">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </div>
+                        <div>
+                            <span class="inline-block px-2.5 py-0.5 bg-indigo-100 text-indigo-700 font-bold text-[11px] md:text-xs rounded-full uppercase tracking-wider mb-0.5">
+                                English Grade 7 • Interactive Flat Panel Edition
+                            </span>
+                            <h1 class="text-xl md:text-3xl font-bold text-slate-800 leading-tight">
+                                3D Snakes & Ladders: <span class="text-indigo-600">My School Activities</span>
+                            </h1>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <div class="hidden sm:flex items-center gap-2 bg-amber-50 px-3.5 py-2 rounded-2xl border border-amber-200">
+                            <i class="fa-solid fa-circle-question text-amber-500 text-lg"></i>
+                            <span class="font-bold text-amber-900 text-xs md:text-sm">40 Bank Soal</span>
+                        </div>
+                        <button type="button" class="fullscreen-toggle-btn btn-ifp bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-2 rounded-2xl font-bold text-xs md:text-sm flex items-center gap-2 border-2 border-slate-600">
+                            <i class="fa-solid fa-expand fullscreen-icon"></i>
+                            <span class="fullscreen-label">Fullscreen IFP</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Configuration Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 overflow-hidden">
+                    <!-- Left: Game Settings -->
+                    <div class="lg:col-span-5 flex flex-col justify-between bg-slate-50 p-3.5 md:p-4 rounded-2xl border-2 border-slate-200">
+                        <div>
+                            <h3 class="text-sm md:text-base font-bold text-slate-700 mb-2 flex items-center gap-2">
+                                <i class="fa-solid fa-users text-indigo-500"></i> 1. Jumlah Pemain / Tim
+                            </h3>
+                            <div class="grid grid-cols-3 gap-2.5 mb-3.5" id="player-count-selector">
+                                <button type="button" data-count="2" class="count-btn btn-ifp py-2.5 px-3 rounded-xl font-display text-lg md:text-xl font-bold bg-indigo-600 text-white border-2 border-indigo-700">
+                                    2 Tim
+                                </button>
+                                <button type="button" data-count="3" class="count-btn btn-ifp py-2.5 px-3 rounded-xl font-display text-lg md:text-xl font-bold bg-white text-slate-700 border-2 border-slate-300 hover:bg-indigo-50">
+                                    3 Tim
+                                </button>
+                                <button type="button" data-count="4" class="count-btn btn-ifp py-2.5 px-3 rounded-xl font-display text-lg md:text-xl font-bold bg-white text-slate-700 border-2 border-slate-300 hover:bg-indigo-50">
+                                    4 Tim
+                                </button>
+                            </div>
+
+                            <h3 class="text-sm md:text-base font-bold text-slate-700 mb-2 flex items-center gap-2">
+                                <i class="fa-solid fa-chess-board text-emerald-500"></i> 2. Panjang Papan (Durasi Kelas)
+                            </h3>
+                            <div class="grid grid-cols-2 gap-2.5 mb-3" id="board-size-selector">
+                                <button type="button" data-size="30" class="size-btn btn-ifp p-2.5 rounded-xl text-left bg-white text-slate-700 border-2 border-slate-300 hover:bg-emerald-50">
+                                    <div class="font-display text-base md:text-lg font-bold">30 Kotak</div>
+                                    <div class="text-[11px] text-slate-500 font-semibold">Sesi Cepat (~15 mnt)</div>
+                                </button>
+                                <button type="button" data-size="40" class="size-btn btn-ifp p-2.5 rounded-xl text-left bg-emerald-600 text-white border-2 border-emerald-700">
+                                    <div class="font-display text-base md:text-lg font-bold">40 Kotak</div>
+                                    <div class="text-[11px] text-emerald-100 font-semibold">Sesi Penuh (~25 mnt)</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5 text-xs text-blue-900">
+                            <p class="font-bold mb-0.5"><i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i> Aturan Main Kelas:</p>
+                            <ul class="list-disc list-inside space-y-0.5 text-blue-800 leading-tight">
+                                <li>Lempar dadu & jawab soal Bahasa Inggris untuk melangkah!</li>
+                                <li><b>Tangga</b>: Jawab benar untuk naik • <b>Ular</b>: Jawab benar agar selamat!</li>
+                                <li>Kotak <b>Misi Bintang (★)</b>: Bonus +150 poin & maju 2 langkah!</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Right: Player Names & 3D Pawn Customization -->
+                    <div class="lg:col-span-7 bg-slate-50 p-3.5 md:p-4 rounded-2xl border-2 border-slate-200 flex flex-col justify-center">
+                        <h3 class="text-sm md:text-base font-bold text-slate-700 mb-2.5 flex items-center gap-2 shrink-0">
+                            <i class="fa-solid fa-id-card text-rose-500"></i> 3. Nama Tim & Bidak 3D
+                        </h3>
+                        <div id="player-inputs-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+                            <!-- Dynamically populated 2-4 player rows -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Start Button -->
+                <div class="mt-3 pt-3 border-t-2 border-slate-100 flex items-center justify-between gap-4 shrink-0">
+                    <div class="text-xs md:text-sm text-slate-500 font-medium hidden sm:block">
+                        <i class="fa-solid fa-hand-pointer text-indigo-500 mr-1"></i> Tip IFP: Seret area papan 3D untuk memutar sudut kamera.
+                    </div>
+                    <button id="start-game-btn" class="btn-ifp w-full sm:w-auto px-8 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display text-xl md:text-2xl font-bold tracking-wide flex items-center justify-center gap-3 shadow-xl">
+                        <i class="fa-solid fa-play"></i> MULAI PERMAINAN
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Thin Developer Credit Footer -->
+        <footer class="text-center text-white/80 text-[11px] md:text-xs font-semibold tracking-wide pt-1.5 shrink-0">
+            Dikembangkan oleh Dudu Riyanto | SMP Negeri 2 Samigaluh
+        </footer>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 2. IN-GAME HUD OVERLAY (ZERO-SCROLL LOCKED 100dvh FOR IFP)            -->
+    <!-- ===================================================================== -->
+    <div id="game-hud" class="hidden fixed inset-0 w-screen h-[100dvh] overflow-hidden z-20 pointer-events-none flex flex-col justify-between p-2.5 md:p-4">
+        
+        <!-- Top Bar: Title, Question Progress, Camera, Fullscreen & Audio Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto shrink-0">
+            <!-- Left Badge -->
+            <div class="bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl shadow-lg border-2 border-indigo-200 flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-lg shadow">
+                    <i class="fa-solid fa-school"></i>
+                </div>
+                <div>
+                    <h2 class="font-display font-bold text-slate-800 text-sm md:text-base leading-none">My School Activities</h2>
+                    <p class="text-[11px] font-bold text-indigo-600 mt-0.5">Grade 7 • 3D Board Adventure</p>
+                </div>
+            </div>
+
+            <!-- Center Question Counter & Camera Reset -->
+            <div class="flex items-center gap-2">
+                <div class="bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl shadow-lg border-2 border-amber-300 flex items-center gap-2">
+                    <i class="fa-solid fa-book-open text-amber-500 text-base"></i>
+                    <span class="text-xs font-bold text-slate-600 hidden sm:inline">Soal:</span>
+                    <span id="question-counter-badge" class="font-display font-bold text-sm md:text-base text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-lg">0 / 40</span>
+                </div>
+
+                <button id="reset-camera-btn" title="Reset Sudut Kamera 3D" class="btn-ifp bg-white/95 hover:bg-slate-100 text-slate-700 px-3.5 py-2 rounded-2xl shadow-lg border-2 border-slate-200 font-bold text-xs md:text-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-video text-indigo-600"></i>
+                    <span class="hidden md:inline">Reset Kamera</span>
+                </button>
+            </div>
+
+            <!-- Right Controls: Fullscreen IFP, Audio & Reset Game -->
+            <div class="flex items-center gap-2">
+                <button type="button" title="Mode Fullscreen IFP" class="fullscreen-toggle-btn btn-ifp bg-slate-800 hover:bg-slate-700 text-white px-3.5 h-10 md:h-11 rounded-2xl shadow-lg border-2 border-slate-600 font-bold text-xs md:text-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-expand fullscreen-icon text-amber-400"></i>
+                    <span class="fullscreen-label hidden sm:inline">Fullscreen IFP</span>
+                </button>
+                <button id="audio-toggle-btn" title="Suara" class="btn-ifp bg-white/95 hover:bg-slate-100 text-slate-800 w-10 h-10 md:w-11 md:h-11 rounded-2xl shadow-lg border-2 border-slate-200 flex items-center justify-center text-lg">
+                    <i id="audio-icon" class="fa-solid fa-volume-high text-emerald-600"></i>
+                </button>
+                <button id="restart-game-btn" class="btn-ifp bg-rose-500 hover:bg-rose-600 text-white px-3.5 h-10 md:h-11 rounded-2xl shadow-lg border-2 border-rose-700 font-bold text-xs md:text-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span class="hidden sm:inline">Menu</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Middle Area: Left Player Scorecards & Right Action Panel -->
+        <div class="flex-1 min-h-0 flex flex-col md:flex-row items-stretch md:items-center justify-between my-1.5 gap-2.5 overflow-hidden">
+            
+            <!-- Left Panel: Player Status Cards (No Scrollbar) -->
+            <div id="scoreboard-panel" class="pointer-events-auto grid grid-cols-2 md:flex md:flex-col gap-2 max-w-full md:w-72 lg:w-80 overflow-hidden">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Right Panel: Active Turn & Big 3D Dice Roll Button -->
+            <div class="pointer-events-auto mt-auto md:mt-0 md:w-80 lg:w-88 flex flex-col gap-2.5 shrink-0">
+                <!-- Turn Status Box -->
+                <div id="active-turn-card" class="bg-white/95 backdrop-blur-md rounded-3xl p-3.5 md:p-4 shadow-2xl border-4 border-indigo-500 transition-all">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                            Giliran Sekarang
+                        </span>
+                        <span id="dice-result-pill" class="hidden font-display font-bold text-base px-3 py-0.5 rounded-full bg-amber-400 text-slate-900">
+                            Dadu: 6
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-3 mb-3">
+                        <div id="active-player-avatar" class="w-12 h-12 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-md shrink-0">
+                            <i class="fa-solid fa-user-graduate"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 id="active-player-name" class="font-display text-xl md:text-2xl font-bold text-slate-800 truncate">Red Eagles</h3>
+                            <p id="game-status-instruction" class="text-xs font-semibold text-slate-600 leading-snug">
+                                Tekan tombol dadu untuk mulai melangkah!
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- BIG IFP ROLL DICE BUTTON -->
+                    <button id="roll-dice-btn" class="btn-ifp animate-roll-ready w-full py-3.5 md:py-4 px-5 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-display text-xl md:text-2xl font-extrabold tracking-wide border-2 border-amber-600 flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-dice text-2xl"></i>
+                        <span>LEMPAR DADU</span>
+                    </button>
+                </div>
+
+                <!-- Legend Card (Compact) -->
+                <div class="hidden lg:block bg-slate-900/85 backdrop-blur-md text-white rounded-2xl p-3 border border-slate-700 text-xs space-y-1">
+                    <div class="font-bold text-amber-400 uppercase tracking-wider">Legenda Kotak Papan:</div>
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> <b>Tangga Hijau:</b> Jawab benar untuk naik!</div>
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> <b>Ular Merah:</b> Jawab benar agar selamat!</div>
+                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> <b>Kotak Misi (★):</b> Tantangan poin & bonus!</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Thin Developer Credit Footer -->
+        <div class="text-center text-white/75 text-[11px] font-semibold tracking-wide pointer-events-none shrink-0 drop-shadow">
+            Dikembangkan oleh Dudu Riyanto | SMP Negeri 2 Samigaluh
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 3. TOAST / NOTIFICATION BANNER (NON-BLOCKING FEEDBACK)                -->
+    <!-- ===================================================================== -->
+    <div id="toast-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-40 px-5 py-3 rounded-2xl shadow-2xl font-display text-base md:text-xl font-bold text-white border-2 border-white/40 flex items-center gap-3 modal-pop text-center max-w-xl">
+        <i id="toast-icon" class="fa-solid fa-star"></i>
+        <span id="toast-text">Pesan Notifikasi</span>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 4. QUESTION & MISSION MODAL (ZERO-SCROLL LOCKED FIT ON IFP)           -->
+    <!-- ===================================================================== -->
+    <div id="question-modal" class="hidden fixed inset-0 w-screen h-[100dvh] overflow-hidden z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-3 md:p-5">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-5xl w-full max-h-[95dvh] border-4 border-indigo-500 overflow-hidden modal-pop flex flex-col">
+            
+            <!-- Modal Header (Mission Type Banner) -->
+            <div id="modal-header-bg" class="bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-3 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div id="modal-mission-icon" class="w-10 h-10 md:w-11 md:h-11 rounded-2xl bg-white/20 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-dice"></i>
+                    </div>
+                    <div>
+                        <span id="modal-mission-badge" class="text-[11px] font-extrabold uppercase tracking-wider bg-black/25 px-2.5 py-0.5 rounded-full">
+                            TANTANGAN LANGKAH DADU
+                        </span>
+                        <h3 id="modal-mission-title" class="font-display text-lg md:text-xl font-bold leading-tight mt-0.5">
+                            Jawab benar untuk maju 4 langkah!
+                        </h3>
+                    </div>
+                </div>
+                <div class="bg-white/20 px-3 py-1 rounded-xl font-bold text-xs md:text-sm">
+                    <i class="fa-solid fa-user mr-1"></i> <span id="modal-player-name">Tim Merah</span>
+                </div>
+            </div>
+
+            <!-- Modal Body: Question & Shuffled A-D Options (Fits cleanly without scrolling) -->
+            <div class="p-4 md:p-5 flex-1 min-h-0 flex flex-col justify-between gap-3 overflow-hidden">
+                <!-- Category Pill -->
+                <div class="flex items-center justify-between shrink-0">
+                    <span id="question-topic-tag" class="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-xs border border-indigo-200">
+                        <i class="fa-solid fa-tag mr-1"></i> Topic: School Subjects & Schedule
+                    </span>
+                    <span class="text-xs font-bold text-slate-400" id="question-number-label">Question #1</span>
+                </div>
+
+                <!-- Question Prompt Box -->
+                <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3.5 md:p-4 shrink-0">
+                    <p id="question-text" class="text-base md:text-xl font-bold text-slate-800 leading-snug whitespace-pre-line">
+                        Loading question...
+                    </p>
+                </div>
+
+                <!-- 4 Large Touch Options (A, B, C, D) -->
+                <div id="options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3 flex-1 min-h-0">
+                    <!-- Populated dynamically with shuffled choices -->
+                </div>
+
+                <!-- Instant Explanation & Continue Box (Shown after answering) -->
+                <div id="feedback-box" class="hidden rounded-2xl p-3.5 md:p-4 border-2 transition-all shrink-0">
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="flex items-start gap-3">
+                            <div id="feedback-icon" class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 mt-0.5">
+                                <i class="fa-solid fa-check"></i>
+                            </div>
+                            <div>
+                                <h4 id="feedback-title" class="font-display text-lg md:text-xl font-bold leading-tight">Correct!</h4>
+                                <p id="feedback-explanation" class="text-xs md:text-sm font-medium mt-0.5 leading-snug">
+                                    Penjelasan jawaban muncul di sini.
+                                </p>
+                            </div>
+                        </div>
+                        <button id="continue-after-answer-btn" class="btn-ifp w-full sm:w-auto shrink-0 px-7 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-display text-lg md:text-xl font-bold flex items-center justify-center gap-2">
+                            <span>LANJUTKAN</span> <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 5. VICTORY SCREEN MODAL (ZERO-SCROLL LOCKED FIT ON IFP)               -->
+    <!-- ===================================================================== -->
+    <div id="victory-modal" class="hidden fixed inset-0 w-screen h-[100dvh] overflow-hidden z-50 flex flex-col justify-between bg-slate-950/85 backdrop-blur-md p-3 md:p-5">
+        <div class="flex-1 min-h-0 flex items-center justify-center">
+            <div class="bg-white rounded-3xl shadow-2xl max-w-3xl w-full max-h-full p-5 md:p-6 border-4 border-amber-400 text-center modal-pop flex flex-col justify-between overflow-hidden">
+                <div>
+                    <div class="w-16 h-16 md:w-20 md:h-20 mx-auto rounded-full bg-gradient-to-tr from-amber-400 to-yellow-300 flex items-center justify-center text-3xl md:text-4xl text-amber-900 shadow-xl mb-2 animate-bounce">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <span class="px-3.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-extrabold text-xs uppercase tracking-wider">
+                        Congratulations! Champion of Grade 7
+                    </span>
+                    <h2 id="winner-name-display" class="font-display text-2xl md:text-4xl font-bold text-slate-800 mt-1 mb-0.5">
+                        Red Eagles Juara!
+                    </h2>
+                    <p class="text-slate-600 text-xs md:text-sm font-medium mb-3">Hebat! Kalian telah menaklukkan tantangan "My School Activities"!</p>
+                </div>
+
+                <!-- Final Leaderboard -->
+                <div id="final-leaderboard" class="space-y-2 text-left mb-4 max-w-xl w-full mx-auto overflow-hidden">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <div>
+                    <button id="play-again-btn" class="btn-ifp px-8 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-display text-xl md:text-2xl font-bold inline-flex items-center gap-3">
+                        <i class="fa-solid fa-rotate-left"></i> MAIN LAGI
+                    </button>
+                </div>
+            </div>
+        </div>
+        <footer class="text-center text-white/80 text-[11px] font-semibold tracking-wide pt-1 shrink-0">
+            Dikembangkan oleh Dudu Riyanto | SMP Negeri 2 Samigaluh
+        </footer>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT: IFP FULLSCREEN LOCK, AUDIO, 40-QUESTION BANK & 3D BOARD   -->
+    <!-- ===================================================================== -->
+    <script>
+    /**
+     * =========================================================================
+     * 0. ZERO-SCROLL / ZERO-BOUNCE IFP VIEWPORT LOCK & NATIVE FULLSCREEN API
+     * =========================================================================
+     */
+    // Prevent browser pull-to-refresh, rubber-banding, and touch panning globally
+    document.addEventListener('touchmove', function (e) {
+        if (e.cancelable) {
+            e.preventDefault();
+        }
+    }, { passive: false });
+
+    document.addEventListener('gesturestart', function (e) {
+        e.preventDefault();
+    });
+
+    // Lock window scroll position to (0,0) if triggered by virtual keyboard on IFP
+    window.addEventListener('scroll', () => {
+        if (window.scrollX !== 0 || window.scrollY !== 0) {
+            window.scrollTo(0, 0);
+        }
+    });
+
+    // Native Browser Fullscreen Toggle for IFP
+    function toggleIFPFullscreen() {
+        const docEl = document.documentElement;
+        const isFullscreen = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
+
+        if (!isFullscreen) {
+            const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+            if (req) {
+                req.call(docEl).catch(() => {
+                    showToast("Gunakan tombol F11 pada keyboard IFP untuk layar penuh.", "bg-slate-800", "fa-expand", 2500);
+                });
+            }
+        } else {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+            if (exit) exit.call(document);
+        }
+    }
+
+    function updateFullscreenButtonsUI() {
+        const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+        document.querySelectorAll('.fullscreen-toggle-btn').forEach(btn => {
+            const icon = btn.querySelector('.fullscreen-icon');
+            const label = btn.querySelector('.fullscreen-label');
+            if (icon) {
+                icon.className = isFullscreen
+                    ? "fa-solid fa-compress fullscreen-icon text-amber-400"
+                    : "fa-solid fa-expand fullscreen-icon text-amber-400";
+            }
+            if (label) {
+                label.textContent = isFullscreen ? "Keluar Fullscreen" : "Fullscreen IFP";
+            }
+        });
+    }
+
+    document.querySelectorAll('.fullscreen-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', toggleIFPFullscreen);
+    });
+    document.addEventListener('fullscreenchange', updateFullscreenButtonsUI);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenButtonsUI);
+
+    /**
+     * =========================================================================
+     * 1. WEB AUDIO API SOUND SYNTHESIZER (NO EXTERNAL AUDIO URLS NEEDED)
+     * =========================================================================
+     */
+    class SoundFX {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+        }
+        init() {
+            if (!this.ctx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+        toggleMute() {
+            this.muted = !this.muted;
+            return this.muted;
+        }
+        playTone(freq, type, duration, delay = 0, vol = 0.2) {
+            if (this.muted) return;
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(this.ctx.currentTime + delay);
+            osc.stop(this.ctx.currentTime + delay + duration);
+        }
+        diceRoll() {
+            for (let i = 0; i < 8; i++) {
+                this.playTone(220 + Math.random() * 280, 'triangle', 0.06, i * 0.07, 0.15);
+            }
+        }
+        step() {
+            this.playTone(520, 'sine', 0.12, 0, 0.18);
+            this.playTone(680, 'sine', 0.1, 0.05, 0.12);
+        }
+        correct() {
+            this.playTone(523.25, 'triangle', 0.15, 0, 0.25);     // C5
+            this.playTone(659.25, 'triangle', 0.15, 0.1, 0.25);   // E5
+            this.playTone(783.99, 'triangle', 0.3, 0.2, 0.25);    // G5
+        }
+        wrong() {
+            this.playTone(300, 'sawtooth', 0.2, 0, 0.18);
+            this.playTone(230, 'sawtooth', 0.35, 0.18, 0.18);
+        }
+        ladder() {
+            const notes = [440, 523, 659, 784, 880, 1046];
+            notes.forEach((n, idx) => this.playTone(n, 'sine', 0.15, idx * 0.08, 0.2));
+        }
+        snake() {
+            const notes = [600, 500, 400, 300, 200];
+            notes.forEach((n, idx) => this.playTone(n, 'sawtooth', 0.16, idx * 0.09, 0.16));
+        }
+        mission() {
+            this.playTone(587.33, 'sine', 0.14, 0, 0.22);
+            this.playTone(880, 'sine', 0.28, 0.12, 0.22);
+        }
+        victory() {
+            const melody = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+            const times = [0, 0.15, 0.3, 0.45, 0.65, 0.8];
+            melody.forEach((n, i) => this.playTone(n, 'triangle', 0.35, times[i], 0.28));
+        }
+    }
+    const sfx = new SoundFX();
+
+    /**
+     * =========================================================================
+     * 2. BANK SOAL BAHASA INGGRIS KELAS 7: "MY SCHOOL ACTIVITIES" (TEPAT 40 SOAL)
+     *    Setiap soal memiliki jawaban benar pada indeks `correctIndex` (0..3)
+     *    yang akan DIACAK posisinya ke A, B, C, D setiap kali soal muncul!
+     * =========================================================================
+     */
+    const QUESTION_BANK = [
+        // --- TOPIC 1: SCHOOL SUBJECTS & FACILITIES (1-10) ---
+        {
+            topic: "School Subjects",
+            question: "We learn how to calculate numbers, algebra, and geometry in _______.",
+            options: ["Mathematics", "Art and Culture", "Social Studies", "Physical Education"],
+            correctIndex: 0,
+            explanation: "Mathematics (Matematika) mempelajari angka, aljabar, dan geometri."
+        },
+        {
+            topic: "School Subjects",
+            question: "Rina loves painting and singing. Her favorite subject at school is _______.",
+            options: ["Art and Culture", "Natural Sciences", "Civics", "Indonesian Language"],
+            correctIndex: 0,
+            explanation: "Art and Culture (Seni Budaya) berkaitan dengan melukis (painting) dan bernyanyi (singing)."
+        },
+        {
+            topic: "School Facilities",
+            question: "Students usually borrow books and read quietly in the _______ during break time.",
+            options: ["school library", "school canteen", "science laboratory", "teacher's office"],
+            correctIndex: 0,
+            explanation: "School library adalah perpustakaan sekolah tempat meminjam dan membaca buku."
+        },
+        {
+            topic: "School Subjects",
+            question: "In _______ class, we do experiments with microscopes and learn about plants and animals.",
+            options: ["Natural Sciences (IPA)", "English", "Religious Education", "ICT"],
+            correctIndex: 0,
+            explanation: "Natural Sciences (IPA) mempelajari tumbuhan, hewan, dan eksperimen dengan mikroskop."
+        },
+        {
+            topic: "School Facilities",
+            question: "Where do students usually have a flag ceremony every Monday morning?",
+            options: ["In the schoolyard", "In the computer lab", "In the infirmary (UKS)", "In the art room"],
+            correctIndex: 0,
+            explanation: "Upacara bendera (flag ceremony) dilaksanakan di lapangan/halaman sekolah (schoolyard)."
+        },
+        {
+            topic: "School Subjects",
+            question: "Mr. Budi teaches us how to play basketball, run, and do gymnastics. He teaches _______.",
+            options: ["Physical Education (PE)", "Social Studies (IPS)", "Mathematics", "Civic Education"],
+            correctIndex: 0,
+            explanation: "Physical Education (PJOK) adalah pelajaran olahraga seperti basket dan senam."
+        },
+        {
+            topic: "School Subjects",
+            question: "We learn about Indonesian history, geography, and economic activities in _______.",
+            options: ["Social Studies", "Natural Sciences", "English", "Art and Culture"],
+            correctIndex: 0,
+            explanation: "Social Studies (IPS) mempelajari sejarah, geografi, dan kegiatan ekonomi."
+        },
+        {
+            topic: "School Facilities",
+            question: "Siti feels dizzy during the lesson. Her teacher takes her to the _______ to rest.",
+            options: ["school health unit (UKS)", "school canteen", "basketball court", "library"],
+            correctIndex: 0,
+            explanation: "School health unit / infirmary (UKS) adalah tempat siswa beristirahat jika sakit."
+        },
+        {
+            topic: "School Subjects",
+            question: "In ICT (Information and Communication Technology) class, students learn how to use _______.",
+            options: ["computers and software", "musical instruments", "cooking utensils", "microscopes"],
+            correctIndex: 0,
+            explanation: "ICT (TIK) mempelajari penggunaan komputer dan perangkat lunak."
+        },
+        {
+            topic: "School Subjects",
+            question: "Pancasila, national constitution, and good citizenship are taught in _______.",
+            options: ["Civic Education (PPKn)", "Physical Education", "English", "Mathematics"],
+            correctIndex: 0,
+            explanation: "Civic Education (PPKn) membahas Pancasila, konstitusi, dan kewarganegaraan."
+        },
+
+        // --- TOPIC 2: TELLING TIME & CLASS SCHEDULE (11-20) ---
+        {
+            topic: "Telling Time",
+            question: "The first lesson starts at 07.15 a.m. How do you say '07.15' in English?",
+            options: ["A quarter past seven", "A quarter to seven", "Half past seven", "Seven o'clock"],
+            correctIndex: 0,
+            explanation: "07.15 dibaca 'a quarter past seven' (lebih 15 menit dari jam 7)."
+        },
+        {
+            topic: "Telling Time",
+            question: "Our first break time is at 09.30 a.m. '09.30' is _______.",
+            options: ["half past nine", "half past ten", "a quarter past nine", "nine thirteen"],
+            correctIndex: 0,
+            explanation: "09.30 dibaca 'half past nine' (setengah sepuluh / jam 9 lewat 30 menit)."
+        },
+        {
+            topic: "Class Schedule",
+            question: "Look at the schedule:\nMonday: 07.00 Flag Ceremony | 07.45 English | 09.15 Math\nWhat time does English class start on Monday?",
+            options: ["At a quarter to eight", "At a quarter past eight", "At half past seven", "At a quarter past nine"],
+            correctIndex: 0,
+            explanation: "07.45 adalah jam 8 kurang 15 menit, dalam bahasa Inggris disebut 'a quarter to eight'."
+        },
+        {
+            topic: "Class Schedule",
+            question: "Today is Wednesday. Tomorrow will be _______.",
+            options: ["Thursday", "Tuesday", "Friday", "Saturday"],
+            correctIndex: 0,
+            explanation: "Setelah hari Rabu (Wednesday) adalah hari Kamis (Thursday)."
+        },
+        {
+            topic: "Class Schedule",
+            question: "A: '_______ do you have Science class?'\nB: 'I have Science on Tuesday and Friday.'",
+            options: ["When", "Where", "Who", "What time"],
+            correctIndex: 0,
+            explanation: "'When' digunakan untuk menanyakan hari/kapan jadwal pelajaran berlangsung."
+        },
+        {
+            topic: "Telling Time",
+            question: "School finishes at 01.00 p.m. in the afternoon. Another way to say 01.00 p.m. is _______.",
+            options: ["one o'clock in the afternoon", "one o'clock in the morning", "twelve o'clock at noon", "two o'clock in the afternoon"],
+            correctIndex: 0,
+            explanation: "01.00 p.m. berarti pukul 1 siang ('one o'clock in the afternoon')."
+        },
+        {
+            topic: "Class Schedule",
+            question: "Edo has English twice a week, on Monday and Thursday. 'Twice a week' means _______.",
+            options: ["dua kali seminggu", "sekali seminggu", "tiga kali seminggu", "setiap hari"],
+            correctIndex: 0,
+            explanation: "'Twice a week' artinya dua kali dalam seminggu."
+        },
+        {
+            topic: "Class Schedule",
+            question: "The day before Saturday is _______.",
+            options: ["Friday", "Sunday", "Thursday", "Monday"],
+            correctIndex: 0,
+            explanation: "Hari sebelum Sabtu (Saturday) adalah Jumat (Friday)."
+        },
+        {
+            topic: "Telling Time",
+            question: "If a lesson starts at 10.00 a.m. and lasts for 80 minutes, what time does it end?",
+            options: ["At 11.20 a.m.", "At 11.00 a.m.", "At 10.80 a.m.", "At 11.40 a.m."],
+            correctIndex: 0,
+            explanation: "80 menit = 1 jam 20 menit. 10.00 + 1 jam 20 menit = 11.20 a.m."
+        },
+        {
+            topic: "Class Schedule",
+            question: "A: 'What subjects do you have on Tuesday?'\nB: '_______'",
+            options: ["I have Math, English, and PE.", "I go to school by bicycle.", "My favorite teacher is Mrs. Ani.", "The class starts at seven."],
+            correctIndex: 0,
+            explanation: "Pertanyaan 'What subjects...' menanyakan mata pelajaran apa saja yang dipelajari."
+        },
+
+        // --- TOPIC 3: EXTRACURRICULAR ACTIVITIES (21-30) ---
+        {
+            topic: "Extracurricular Activities",
+            question: "Galang joins _______ every Friday afternoon. He learns camping skills, tying knots, and teamwork.",
+            options: ["Scout (Pramuka)", "English Club", "Choir", "Science Club"],
+            correctIndex: 0,
+            explanation: "Berkemah (camping) dan tali-temali (tying knots) adalah kegiatan Pramuka (Scout)."
+        },
+        {
+            topic: "Extracurricular Activities",
+            question: "Students who like singing together in harmony usually join the _______ club.",
+            options: ["Choir (Paduan Suara)", "Red Cross Youth (PMR)", "Robotics", "Futsal"],
+            correctIndex: 0,
+            explanation: "Choir adalah ekstrakurikuler paduan suara."
+        },
+        {
+            topic: "Extracurricular Activities",
+            question: "Monita joins PMR (Red Cross Youth). What does she learn in this club?",
+            options: ["First aid and helping sick students", "Playing traditional music", "Writing news articles", "Martial arts"],
+            correctIndex: 0,
+            explanation: "PMR (Red Cross Youth) mempelajari pertolongan pertama (first aid)."
+        },
+        {
+            topic: "Extracurricular Activities",
+            question: "Extracurricular activities usually take place _______.",
+            options: ["after school hours", "before the flag ceremony", "during the math exam", "at midnight"],
+            correctIndex: 0,
+            explanation: "Kegiatan ekstrakurikuler dilaksanakan sepulang jam pelajaran sekolah (after school hours)."
+        },
+        {
+            topic: "Extracurricular Activities",
+            question: "Bima loves martial arts from Indonesia. He practices _______ every Wednesday.",
+            options: ["Pencak Silat", "Basketball", "Photography", "Debate Club"],
+            correctIndex: 0,
+            explanation: "Pencak Silat adalah seni bela diri tradisional dari Indonesia."
+        },
+        {
+            topic: "Extracurricular Activities",
+            question: "In the _______ club, students practice speaking English, storytelling, and debate.",
+            options: ["English Club", "Badminton", "Marching Band", "Painting"],
+            correctIndex: 0,
+            explanation: "English Club melatih percakapan bahasa Inggris, storytelling, dan debat."
+        },
+        {
+            topic: "Extracurricular Activities",
+            question: "A: '_______ extracurricular activity do you join?'\nB: 'I join Futsal and Robotics.'",
+            options: ["What", "When", "Why", "Whose"],
+            correctIndex: 0,
+            explanation: "'What extracurricular activity...' digunakan untuk menanyakan jenis ekskul yang diikuti."
+        },
+        {
+            topic: "Extracurricular Activities",
+            question: "Lina likes taking pictures of school events. She should join the _______ club.",
+            options: ["Photography", "Taekwondo", "Swimming", "Dance"],
+            correctIndex: 0,
+            explanation: "Mengambil foto kegiatan sekolah adalah aktivitas klub Fotografi (Photography)."
+        },
+        {
+            topic: "Extracurricular Activities",
+            question: "Why do students join extracurricular activities?",
+            options: ["To develop their talents and hobbies", "To skip the morning lessons", "To sleep in the classroom", "To avoid doing homework"],
+            correctIndex: 0,
+            explanation: "Ekstrakurikuler bertujuan mengembangkan bakat dan hobi siswa (develop talents and hobbies)."
+        },
+        {
+            topic: "Extracurricular Activities",
+            question: "Traditional dance club practices in the _______ because it has large mirrors and a wide floor.",
+            options: ["school hall / art studio", "science laboratory", "parking area", "restroom"],
+            correctIndex: 0,
+            explanation: "Klub tari berlatih di aula sekolah atau studio seni (school hall / art studio)."
+        },
+
+        // --- TOPIC 4: SIMPLE PRESENT TENSE & SCHOOL ROUTINES (31-40) ---
+        {
+            topic: "Simple Present Tense",
+            question: "Andi _______ to school at 06.30 a.m. every morning.",
+            options: ["goes", "go", "going", "went"],
+            correctIndex: 0,
+            explanation: "Subjek tunggal 'Andi' (He) dalam Simple Present Tense menggunakan kata kerja + es -> 'goes'."
+        },
+        {
+            topic: "Simple Present Tense",
+            question: "My classmates and I _______ the classroom together before the teacher arrives.",
+            options: ["clean", "cleans", "cleaning", "is clean"],
+            correctIndex: 0,
+            explanation: "Subjek jamak 'My classmates and I' (We) menggunakan verb dasar tanpa -s -> 'clean'."
+        },
+        {
+            topic: "Simple Present Tense",
+            question: "Mrs. Diana _______ English clearly and patiently to Grade 7 students.",
+            options: ["teaches", "teach", "teaching", "are teaching"],
+            correctIndex: 0,
+            explanation: "Subjek tunggal 'Mrs. Diana' (She) menggunakan 'teaches' pada kalimat kebiasaan (Simple Present)."
+        },
+        {
+            topic: "Simple Present Tense",
+            question: "Students _______ wear a complete school uniform on Monday.",
+            options: ["must", "must not", "cannot", "never"],
+            correctIndex: 0,
+            explanation: "'Must' berarti wajib/harus mengenakan seragam lengkap pada hari Senin."
+        },
+        {
+            topic: "Simple Present Tense",
+            question: "Deni _______ like waking up late because he never wants to miss the morning class.",
+            options: ["does not", "do not", "is not", "are not"],
+            correctIndex: 0,
+            explanation: "Kalimat negatif Simple Present untuk subjek tunggal 'Deni' (He) menggunakan 'does not' (doesn't)."
+        },
+        {
+            topic: "School Routines",
+            question: "Before starting the first lesson, all students _______ together led by the class captain.",
+            options: ["pray", "play", "sleep", "run"],
+            correctIndex: 0,
+            explanation: "Sebelum pelajaran pertama dimulai, siswa berdoa ('pray') bersama dipimpin ketua kelas."
+        },
+        {
+            topic: "Simple Present Tense",
+            question: "_______ you always bring your dictionary on English class days?",
+            options: ["Do", "Does", "Is", "Are"],
+            correctIndex: 0,
+            explanation: "Kalimat tanya Simple Present untuk subjek 'you' diawali dengan kata bantu 'Do'."
+        },
+        {
+            topic: "School Routines",
+            question: "During the lesson, good students _______ attentively to the teacher's explanation.",
+            options: ["listen", "listens", "shout", "chat"],
+            correctIndex: 0,
+            explanation: "Subjek jamak 'good students' (They) menggunakan verb dasar 'listen' (mendengarkan dengan saksama)."
+        },
+        {
+            topic: "Simple Present Tense",
+            question: "The school bell _______ at 07.00 a.m. sharp every morning.",
+            options: ["rings", "ring", "ringing", "rung"],
+            correctIndex: 0,
+            explanation: "Subjek tunggal 'The school bell' (It) menggunakan verb + s -> 'rings'."
+        },
+        {
+            topic: "Reading Comprehension",
+            question: "Read the text:\n'Hi, I am Kevin. On Thursday, I have PE at 07.30 and ICT at 09.30. After school, I join Basketball Club.'\nWhich statement is TRUE based on the text?",
+            options: [
+                "Kevin practices basketball after school on Thursday.",
+                "Kevin has ICT before PE on Thursday.",
+                "Kevin's PE class starts at half past nine.",
+                "Kevin does not join any extracurricular activity."
+            ],
+            correctIndex: 0,
+            explanation: "Dalam teks tertulis 'After school, I join Basketball Club' pada hari Kamis (Thursday)."
+        }
+    ];
+
+    /**
+     * =========================================================================
+     * 3. GAME CONFIGURATION & STATE
+     * =========================================================================
+     */
+    const TEAM_PRESETS = [
+        { name: "Red Eagles", colorHex: "#ef4444", threeColor: 0xef4444, badgeBg: "bg-red-500", border: "border-red-500", icon: "fa-fire" },
+        { name: "Blue Sharks", colorHex: "#3b82f6", threeColor: 0x3b82f6, badgeBg: "bg-blue-500", border: "border-blue-500", icon: "fa-bolt" },
+        { name: "Green Tigers", colorHex: "#10b981", threeColor: 0x10b981, badgeBg: "bg-emerald-500", border: "border-emerald-500", icon: "fa-leaf" },
+        { name: "Yellow Lions", colorHex: "#f59e0b", threeColor: 0xf59e0b, badgeBg: "bg-amber-500", border: "border-amber-500", icon: "fa-crown" }
+    ];
+
+    const state = {
+        playerCount: 2,
+        boardSize: 40, // 30 or 40 tiles
+        players: [],
+        currentPlayerIndex: 0,
+        phase: "SETUP", // SETUP, IDLE, ROLLING, QUESTION, MOVING, VICTORY
+        lastDiceValue: 1,
+        usedQuestionIndices: [],
+        currentQuestionObj: null,
+        currentMissionContext: null, // { type: 'DICE' | 'LADDER' | 'SNAKE' | 'STAR', targetTile: number, bonusPoints: number }
+        ladders: {},
+        snakes: {},
+        starTiles: []
+    };
+
+    /**
+     * =========================================================================
+     * 4. SETUP SCREEN LOGIC
+     * =========================================================================
+     */
+    function renderPlayerSetupInputs() {
+        const container = document.getElementById('player-inputs-container');
+        container.innerHTML = '';
+        for (let i = 0; i < state.playerCount; i++) {
+            const preset = TEAM_PRESETS[i];
+            const row = document.createElement('div');
+            row.className = `flex items-center gap-2.5 bg-white p-2 rounded-2xl border-2 ${preset.border} shadow-sm`;
+            row.innerHTML = `
+                <div class="w-10 h-10 rounded-xl ${preset.badgeBg} text-white flex items-center justify-center text-lg shadow shrink-0">
+                    <i class="fa-solid ${preset.icon}"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase leading-none mb-0.5">Pemain / Tim ${i + 1}</label>
+                    <input type="text" id="player-name-input-${i}" value="${preset.name}" maxlength="18"
+                        class="w-full font-display font-bold text-base text-slate-800 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-500"
+                        placeholder="Nama Tim ${i + 1}">
+                </div>
+                <div class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-bold text-slate-600 shrink-0">
+                    <span class="w-3 h-3 rounded-full ${preset.badgeBg}"></span> Bidak 3D
+                </div>
+            `;
+            container.appendChild(row);
+        }
+    }
+
+    // Player count selector buttons
+    document.querySelectorAll('.count-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            sfx.step();
+            state.playerCount = parseInt(btn.dataset.count);
+            document.querySelectorAll('.count-btn').forEach(b => {
+                b.className = "count-btn btn-ifp py-3 px-4 rounded-xl font-display text-xl font-bold bg-white text-slate-700 border-2 border-slate-300 hover:bg-indigo-50";
+            });
+            btn.className = "count-btn btn-ifp py-3 px-4 rounded-xl font-display text-xl font-bold bg-indigo-600 text-white border-2 border-indigo-700";
+            renderPlayerSetupInputs();
+        });
+    });
+
+    // Board size selector buttons
+    document.querySelectorAll('.size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            sfx.step();
+            state.boardSize = parseInt(btn.dataset.size);
+            document.querySelectorAll('.size-btn').forEach(b => {
+                b.className = "size-btn btn-ifp p-3 rounded-xl text-left bg-white text-slate-700 border-2 border-slate-300 hover:bg-emerald-50";
+                b.querySelector('div:last-child').className = "text-xs text-slate-500 font-semibold";
+            });
+            btn.className = "size-btn btn-ifp p-3 rounded-xl text-left bg-emerald-600 text-white border-2 border-emerald-700";
+            btn.querySelector('div:last-child').className = "text-xs text-emerald-100 font-semibold";
+        });
+    });
+
+    renderPlayerSetupInputs();
+
+    /**
+     * =========================================================================
+     * 5. THREE.JS 3D SCENE: SCHOOL BOARD, LADDERS, SNAKES, PAWNS & 3D DICE
+     * =========================================================================
+     */
+    let scene, camera, renderer, boardGroup, diceMesh;
+    let pawnMeshes = [];
+    let tilePositions = {}; // tileNumber (1..N) -> THREE.Vector3
+    const TILE_SIZE = 2.2;
+    const COLS = 8; // 8 columns x 5 rows = 40 tiles (or 8 cols x 4 rows = 32/30 tiles)
+
+    // Camera spherical orbit state for IFP touch drag
+    let camTheta = 0;          // horizontal angle
+    let camPhi = 0.78;         // vertical angle from top
+    let camRadius = 23;
+    let isDraggingCam = false;
+    let prevPointer = { x: 0, y: 0 };
+
+    function initThreeJS() {
+        const container = document.getElementById('canvas-container');
+        container.innerHTML = '';
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1e293b);
+        scene.fog = new THREE.FogExp2(0x1e293b, 0.015);
+
+        camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 150);
+        updateCameraPosition();
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Lighting (Bright, cheerful classroom studio light)
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+        dirLight.position.set(12, 24, 14);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 60;
+        const d = 18;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+        fillLight.position.set(-15, 10, -10);
+        scene.add(fillLight);
+
+        // Classroom Table Surface underneath board
+        const tableGeo = new THREE.CylinderGeometry(28, 28, 1, 48);
+        const tableMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+        const tableMesh = new THREE.Mesh(tableGeo, tableMat);
+        tableMesh.position.y = -0.85;
+        tableMesh.receiveShadow = true;
+        scene.add(tableMesh);
+
+        // Build Board, Snakes, Ladders, School Props, Dice, and Pawns
+        build3DBoard();
+        build3DDice();
+        setupCameraControls(renderer.domElement);
+
+        window.addEventListener('resize', onWindowResize);
+    }
+
+    function updateCameraPosition() {
+        if (!camera) return;
+        const x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+        const y = camRadius * Math.cos(camPhi);
+        const z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+        camera.position.set(x, y, z);
+        camera.lookAt(0, 0.5, 0);
+    }
+
+    function resetCamera() {
+        camTheta = 0;
+        camPhi = 0.76;
+        camRadius = state.boardSize === 40 ? 23.5 : 21;
+        updateCameraPosition();
+    }
+
+    function setupCameraControls(domElement) {
+        const onDown = (x, y) => {
+            isDraggingCam = true;
+            prevPointer = { x, y };
+        };
+        const onMove = (x, y) => {
+            if (!isDraggingCam) return;
+            const dx = x - prevPointer.x;
+            const dy = y - prevPointer.y;
+            prevPointer = { x, y };
+            camTheta -= dx * 0.006;
+            camPhi = Math.max(0.25, Math.min(1.25, camPhi - dy * 0.006));
+            updateCameraPosition();
+        };
+        const onUp = () => { isDraggingCam = false; };
+
+        domElement.addEventListener('mousedown', e => onDown(e.clientX, e.clientY));
+        window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', onUp);
+
+        domElement.addEventListener('touchstart', e => {
+            if (e.touches.length === 1) onDown(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        window.addEventListener('touchmove', e => {
+            if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        window.addEventListener('touchend', onUp);
+    }
+
+    function onWindowResize() {
+        if (!camera || !renderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // Generate crisp high-res texture for each numbered board tile
+    function createTileTexture(num, bgColor, isStart, isFinish, isStar, isLadderBase, isSnakeHead) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        // Base fill
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Inner border
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 12;
+        ctx.strokeRect(10, 10, 236, 236);
+
+        // Special icon watermark
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        if (isStart) {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 44px Fredoka, sans-serif';
+            ctx.fillText('START', 128, 175);
+            ctx.font = 'bold 72px Fredoka, sans-serif';
+            ctx.fillText('1', 128, 95);
+        } else if (isFinish) {
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 42px Fredoka, sans-serif';
+            ctx.fillText('FINISH!', 128, 178);
+            ctx.font = 'bold 74px Fredoka, sans-serif';
+            ctx.fillText(num.toString(), 128, 95);
+        } else {
+            // Tile Number
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 84px Fredoka, sans-serif';
+            ctx.fillText(num.toString(), 128, isStar || isLadderBase || isSnakeHead ? 96 : 128);
+
+            if (isStar) {
+                ctx.fillStyle = '#d97706';
+                ctx.font = 'bold 34px Plus Jakarta Sans, sans-serif';
+                ctx.fillText('★ MISSION', 128, 185);
+            } else if (isLadderBase) {
+                ctx.fillStyle = '#047857';
+                ctx.font = 'bold 32px Plus Jakarta Sans, sans-serif';
+                ctx.fillText('▲ LADDER', 128, 185);
+            } else if (isSnakeHead) {
+                ctx.fillStyle = '#be123c';
+                ctx.font = 'bold 32px Plus Jakarta Sans, sans-serif';
+                ctx.fillText('▼ SNAKE', 128, 185);
+            }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+    }
+
+    function configureBoardLayout() {
+        if (state.boardSize === 40) {
+            state.ladders = {
+                3: 14,
+                8: 23,
+                15: 27,
+                21: 35,
+                28: 38
+            };
+            state.snakes = {
+                13: 4,
+                19: 7,
+                26: 12,
+                34: 20,
+                39: 25
+            };
+            state.starTiles = [5, 11, 17, 24, 31, 36];
+        } else {
+            // 30-tile quick classroom mode
+            state.ladders = {
+                3: 12,
+                7: 18,
+                14: 24,
+                19: 28
+            };
+            state.snakes = {
+                11: 4,
+                17: 6,
+                23: 13,
+                29: 16
+            };
+            state.starTiles = [5, 9, 15, 21, 26];
+        }
+    }
+
+    function build3DBoard() {
+        if (boardGroup) scene.remove(boardGroup);
+        boardGroup = new THREE.Group();
+        tilePositions = {};
+        configureBoardLayout();
+
+        const totalTiles = state.boardSize;
+        const rows = Math.ceil(totalTiles / COLS);
+        const boardWidth = COLS * TILE_SIZE;
+        const boardDepth = rows * TILE_SIZE;
+
+        // Wooden School Board Frame
+        const frameGeo = new THREE.BoxGeometry(boardWidth + 1.2, 0.7, boardDepth + 1.2);
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.6 });
+        const frameMesh = new THREE.Mesh(frameGeo, frameMat);
+        frameMesh.position.y = -0.36;
+        frameMesh.receiveShadow = true;
+        frameMesh.castShadow = true;
+        boardGroup.add(frameMesh);
+
+        // Cheerful school palette for tiles
+        const palette = ['#fef3c7', '#dbeafe', '#dcfce7', '#fce7f3', '#e0e7ff', '#ffedd5'];
+
+        for (let i = 1; i <= totalTiles; i++) {
+            const idx = i - 1;
+            const row = Math.floor(idx / COLS);
+            const colInRow = idx % COLS;
+            // Boustrophedon (zig-zag) path
+            const col = (row % 2 === 0) ? colInRow : (COLS - 1 - colInRow);
+
+            const x = (col - (COLS - 1) / 2) * TILE_SIZE;
+            const z = ((rows - 1) / 2 - row) * TILE_SIZE;
+
+            tilePositions[i] = new THREE.Vector3(x, 0.05, z);
+
+            const isStart = (i === 1);
+            const isFinish = (i === totalTiles);
+            const isStar = state.starTiles.includes(i);
+            const isLadderBase = Boolean(state.ladders[i]);
+            const isSnakeHead = Boolean(state.snakes[i]);
+
+            let bgColor = palette[i % palette.length];
+            if (isStart) bgColor = '#10b981';
+            else if (isFinish) bgColor = '#4f46e5';
+            else if (isStar) bgColor = '#fde047';
+            else if (isLadderBase) bgColor = '#a7f3d0';
+            else if (isSnakeHead) bgColor = '#fecdd3';
+
+            const tex = createTileTexture(i, bgColor, isStart, isFinish, isStar, isLadderBase, isSnakeHead);
+            const tileGeo = new THREE.BoxGeometry(TILE_SIZE * 0.94, 0.16, TILE_SIZE * 0.94);
+            const tileMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 });
+            const tileMesh = new THREE.Mesh(tileGeo, tileMat);
+            tileMesh.position.set(x, 0, z);
+            tileMesh.receiveShadow = true;
+            boardGroup.add(tileMesh);
+        }
+
+        // Build 3D Ladders
+        Object.entries(state.ladders).forEach(([startStr, endNum]) => {
+            const startPos = tilePositions[parseInt(startStr)];
+            const endPos = tilePositions[endNum];
+            if (startPos && endPos) create3DLadder(startPos, endPos);
+        });
+
+        // Build 3D Curved Snakes
+        Object.entries(state.snakes).forEach(([headStr, tailNum]) => {
+            const headPos = tilePositions[parseInt(headStr)];
+            const tailPos = tilePositions[tailNum];
+            if (headPos && tailPos) create3DSnake(headPos, tailPos);
+        });
+
+        // Add decorative 3D School Props around the frame (Giant Pencils & Books)
+        addSchoolDecorations(boardWidth, boardDepth);
+
+        scene.add(boardGroup);
+        resetCamera();
+    }
+
+    function create3DLadder(start, end) {
+        const ladderGroup = new THREE.Group();
+        const dir = new THREE.Vector3().subVectors(end, start);
+        const len = dir.length();
+        const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.35, metalness: 0.1 });
+        const rungMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.4 });
+
+        const railOffset = 0.32;
+        const railGeo = new THREE.CylinderGeometry(0.08, 0.08, len, 12);
+
+        const leftRail = new THREE.Mesh(railGeo, railMat);
+        leftRail.position.set(-railOffset, 0, 0);
+        leftRail.castShadow = true;
+
+        const rightRail = new THREE.Mesh(railGeo, railMat);
+        rightRail.position.set(railOffset, 0, 0);
+        rightRail.castShadow = true;
+
+        ladderGroup.add(leftRail, rightRail);
+
+        // Rungs along length
+        const numRungs = Math.max(4, Math.floor(len / 0.75));
+        const rungGeo = new THREE.CylinderGeometry(0.055, 0.055, railOffset * 2, 10);
+        rungGeo.rotateZ(Math.PI / 2);
+
+        for (let r = 1; r < numRungs; r++) {
+            const yPos = -len / 2 + (len / numRungs) * r;
+            const rung = new THREE.Mesh(rungGeo, rungMat);
+            rung.position.set(0, yPos, 0);
+            rung.castShadow = true;
+            ladderGroup.add(rung);
+        }
+
+        // Align ladder along vector from start to end, slightly elevated above tiles
+        ladderGroup.position.set(mid.x, 0.25, mid.z);
+        const up = new THREE.Vector3(0, 1, 0);
+        const normDir = dir.clone().normalize();
+        ladderGroup.quaternion.setFromUnitVectors(up, normDir);
+        // Tilt slightly so rungs lie flat facing up
+        ladderGroup.rotateY(Math.PI / 2);
+
+        boardGroup.add(ladderGroup);
+    }
+
+    function create3DSnake(head, tail) {
+        // Create a sinuous S-curve tube from head to tail
+        const points = [];
+        const segments = 6;
+        const dir = new THREE.Vector3().subVectors(tail, head);
+        const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+
+        for (let i = 0; i <= segments; i++) {
+            const t = i / segments;
+            const basePt = new THREE.Vector3().lerpVectors(head, tail, t);
+            const wave = Math.sin(t * Math.PI * 2.5) * 0.65 * (1 - Math.abs(t - 0.5));
+            basePt.addScaledVector(perp, wave);
+            basePt.y = 0.24 + Math.sin(t * Math.PI) * 0.12;
+            points.push(basePt);
+        }
+
+        const curve = new THREE.CatmullRomCurve3(points);
+        const tubeGeo = new THREE.TubeGeometry(curve, 36, 0.16, 12, false);
+        const snakeMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.35 });
+        const bodyMesh = new THREE.Mesh(tubeGeo, snakeMat);
+        bodyMesh.castShadow = true;
+        boardGroup.add(bodyMesh);
+
+        // Cute Cartoon Snake Head at `head`
+        const headGroup = new THREE.Group();
+        const headGeo = new THREE.SphereGeometry(0.28, 16, 16);
+        headGeo.scale(1.1, 0.75, 1.25);
+        const headMesh = new THREE.Mesh(headGeo, snakeMat);
+        headMesh.castShadow = true;
+        headGroup.add(headMesh);
+
+        // Eyes
+        const eyeGeo = new THREE.SphereGeometry(0.07, 10, 10);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const pupilGeo = new THREE.SphereGeometry(0.035, 8, 8);
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+        [-0.13, 0.13].forEach(ex => {
+            const eye = new THREE.Mesh(eyeGeo, eyeMat);
+            eye.position.set(ex, 0.14, 0.14);
+            const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+            pupil.position.set(ex, 0.16, 0.19);
+            headGroup.add(eye, pupil);
+        });
+
+        headGroup.position.set(head.x, 0.3, head.z);
+        headGroup.lookAt(tail.x, 0.3, tail.z);
+        boardGroup.add(headGroup);
+    }
+
+    function addSchoolDecorations(bw, bd) {
+        // Giant Decorative Yellow Pencil along left frame
+        const pencilGroup = new THREE.Group();
+        const bodyGeo = new THREE.CylinderGeometry(0.25, 0.25, bd * 0.75, 6);
+        bodyGeo.rotateX(Math.PI / 2);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.castShadow = true;
+
+        const tipGeo = new THREE.ConeGeometry(0.25, 0.7, 6);
+        tipGeo.rotateX(Math.PI / 2);
+        const tipMat = new THREE.MeshStandardMaterial({ color: 0xfde68a });
+        const tip = new THREE.Mesh(tipGeo, tipMat);
+        tip.position.z = (bd * 0.75) / 2 + 0.35;
+
+        const leadGeo = new THREE.ConeGeometry(0.09, 0.25, 6);
+        leadGeo.rotateX(Math.PI / 2);
+        const leadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+        const lead = new THREE.Mesh(leadGeo, leadMat);
+        lead.position.z = (bd * 0.75) / 2 + 0.58;
+
+        pencilGroup.add(body, tip, lead);
+        pencilGroup.position.set(-bw / 2 - 0.55, 0.25, 0);
+        boardGroup.add(pencilGroup);
+
+        // Stack of Colorful Books on right corner
+        const bookColors = [0x3b82f6, 0xef4444, 0x10b981];
+        bookColors.forEach((col, idx) => {
+            const bookGeo = new THREE.BoxGeometry(1.4, 0.28, 1.9);
+            const bookMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
+            const book = new THREE.Mesh(bookGeo, bookMat);
+            book.position.set(bw / 2 + 0.9, 0.14 + idx * 0.29, -bd / 2 + 1.2);
+            book.rotation.y = idx * 0.18;
+            book.castShadow = true;
+            boardGroup.add(book);
+        });
+    }
+
+    // Create 3D Pawns for active players
+    function spawn3DPawns() {
+        pawnMeshes.forEach(p => scene.remove(p));
+        pawnMeshes = [];
+
+        state.players.forEach((player, idx) => {
+            const pawnGroup = new THREE.Group();
+
+            // Base pedestal
+            const baseGeo = new THREE.CylinderGeometry(0.36, 0.44, 0.22, 24);
+            const mat = new THREE.MeshStandardMaterial({
+                color: player.threeColor,
+                roughness: 0.25,
+                metalness: 0.15
+            });
+            const baseMesh = new THREE.Mesh(baseGeo, mat);
+            baseMesh.position.y = 0.11;
+            baseMesh.castShadow = true;
+
+            // Body cone
+            const bodyGeo = new THREE.CylinderGeometry(0.18, 0.34, 0.65, 24);
+            const bodyMesh = new THREE.Mesh(bodyGeo, mat);
+            bodyMesh.position.y = 0.52;
+            bodyMesh.castShadow = true;
+
+            // Head sphere
+            const headGeo = new THREE.SphereGeometry(0.26, 24, 24);
+            const headMesh = new THREE.Mesh(headGeo, mat);
+            headMesh.position.y = 0.98;
+            headMesh.castShadow = true;
+
+            // Graduation cap mortarboard on top of pawn!
+            const capBoardGeo = new THREE.BoxGeometry(0.46, 0.05, 0.46);
+            const capMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+            const capBoard = new THREE.Mesh(capBoardGeo, capMat);
+            capBoard.position.y = 1.23;
+            capBoard.rotation.y = Math.PI / 4;
+
+            pawnGroup.add(baseMesh, bodyMesh, headMesh, capBoard);
+            scene.add(pawnGroup);
+            pawnMeshes.push(pawnGroup);
+            positionPawnAtTile(idx, 1, false);
+        });
+    }
+
+    function getPawnSlotOffset(playerIdx) {
+        const offsets = [
+            { x: -0.38, z: -0.38 },
+            { x:  0.38, z: -0.38 },
+            { x: -0.38, z:  0.38 },
+            { x:  0.38, z:  0.38 }
+        ];
+        return offsets[playerIdx % 4];
+    }
+
+    function positionPawnAtTile(playerIdx, tileNum, animateHop = false) {
+        const pawn = pawnMeshes[playerIdx];
+        const basePos = tilePositions[tileNum] || tilePositions[1];
+        const off = getPawnSlotOffset(playerIdx);
+        if (!animateHop) {
+            pawn.position.set(basePos.x + off.x, basePos.y, basePos.z + off.z);
+        }
+    }
+
+    // Smooth step-by-step hop animation along tiles
+    async function animatePawnSteps(playerIdx, fromTile, toTile) {
+        const step = toTile >= fromTile ? 1 : -1;
+        let current = fromTile;
+
+        while (current !== toTile) {
+            current += step;
+            sfx.step();
+            await hopToTile(playerIdx, current, 240);
+        }
+    }
+
+    function hopToTile(playerIdx, targetTile, durationMs = 260) {
+        return new Promise(resolve => {
+            const pawn = pawnMeshes[playerIdx];
+            const startPos = pawn.position.clone();
+            const tilePos = tilePositions[targetTile];
+            const off = getPawnSlotOffset(playerIdx);
+            const endPos = new THREE.Vector3(tilePos.x + off.x, tilePos.y, tilePos.z + off.z);
+
+            const startTime = performance.now();
+            function tick(now) {
+                const t = Math.min(1, (now - startTime) / durationMs);
+                pawn.position.lerpVectors(startPos, endPos, t);
+                // Parabolic jump arc
+                pawn.position.y = tilePos.y + Math.sin(t * Math.PI) * 1.15;
+                if (t < 1) {
+                    requestAnimationFrame(tick);
+                } else {
+                    pawn.position.copy(endPos);
+                    resolve();
+                }
+            }
+            requestAnimationFrame(tick);
+        });
+    }
+
+    // 3D Interactive Dice above the board corner
+    function createDiceFaceTexture(number) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 14;
+        ctx.strokeRect(7, 7, 242, 242);
+
+        const pipCoords = {
+            1: [[128, 128]],
+            2: [[68, 68], [188, 188]],
+            3: [[64, 64], [128, 128], [192, 192]],
+            4: [[68, 68], [188, 68], [68, 188], [188, 188]],
+            5: [[68, 68], [188, 68], [128, 128], [68, 188], [188, 188]],
+            6: [[68, 60], [188, 60], [68, 128], [188, 128], [68, 196], [188, 196]]
+        };
+
+        ctx.fillStyle = (number === 1 || number === 4) ? '#e11d48' : '#1e293b';
+        pipCoords[number].forEach(([px, py]) => {
+            ctx.beginPath();
+            ctx.arc(px, py, 24, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        return new THREE.CanvasTexture(canvas);
+    }
+
+    function build3DDice() {
+        if (diceMesh) scene.remove(diceMesh);
+        // BoxGeometry face order: +X (1), -X (6), +Y (2), -Y (5), +Z (3), -Z (4)
+        const faceOrder = [1, 6, 2, 5, 3, 4];
+        const materials = faceOrder.map(num => new THREE.MeshStandardMaterial({
+            map: createDiceFaceTexture(num),
+            roughness: 0.25
+        }));
+        const geo = new THREE.BoxGeometry(1.75, 1.75, 1.75);
+        diceMesh = new THREE.Mesh(geo, materials);
+        diceMesh.position.set(0, 3.6, 0);
+        diceMesh.castShadow = true;
+        diceMesh.visible = false;
+        scene.add(diceMesh);
+    }
+
+    function animate3DDiceRoll(targetNumber) {
+        return new Promise(resolve => {
+            diceMesh.visible = true;
+            const duration = 1050;
+            const startTime = performance.now();
+
+            // Target rotations so targetNumber faces +Y (upward towards camera)
+            const targetRotations = {
+                1: { x: 0, z: Math.PI / 2 },
+                6: { x: 0, z: -Math.PI / 2 },
+                2: { x: 0, z: 0 },
+                5: { x: Math.PI, z: 0 },
+                3: { x: -Math.PI / 2, z: 0 },
+                4: { x: Math.PI / 2, z: 0 }
+            };
+            const target = targetRotations[targetNumber];
+
+            function tick(now) {
+                const t = Math.min(1, (now - startTime) / duration);
+                const ease = 1 - Math.pow(1 - t, 3);
+
+                // Bounce height
+                diceMesh.position.y = 2.4 + Math.abs(Math.sin(t * Math.PI * 3)) * (1 - t) * 3.2;
+
+                // Spin rapidly then settle on exact face
+                const extraSpins = (1 - ease) * Math.PI * 8;
+                diceMesh.rotation.x = target.x + extraSpins;
+                diceMesh.rotation.y = extraSpins * 0.7;
+                diceMesh.rotation.z = target.z + extraSpins;
+
+                if (t < 1) {
+                    requestAnimationFrame(tick);
+                } else {
+                    diceMesh.rotation.set(target.x, 0, target.z);
+                    diceMesh.position.y = 2.4;
+                    setTimeout(() => {
+                        diceMesh.visible = false;
+                        resolve();
+                    }, 550);
+                }
+            }
+            requestAnimationFrame(tick);
+        });
+    }
+
+    // Main Three.js render loop
+    let clock = new THREE.Clock();
+    function animateLoop() {
+        requestAnimationFrame(animateLoop);
+        const elapsed = clock.getElapsedTime();
+
+        // Subtle idle bobbing for the active player's pawn
+        if (pawnMeshes.length > 0 && state.phase === 'IDLE') {
+            const activePawn = pawnMeshes[state.currentPlayerIndex];
+            if (activePawn) {
+                const baseTilePos = tilePositions[state.players[state.currentPlayerIndex].position];
+                if (baseTilePos) {
+                    activePawn.position.y = baseTilePos.y + Math.abs(Math.sin(elapsed * 4.5)) * 0.25;
+                    activePawn.rotation.y = Math.sin(elapsed * 2.5) * 0.35;
+                }
+            }
+        }
+
+        if (renderer && scene && camera) {
+            renderer.render(scene, camera);
+        }
+    }
+
+    /**
+     * =========================================================================
+     * 6. HUD, QUESTION ENGINE (NON-REPEATING 40 QUESTIONS + SHUFFLED A-D)
+     * =========================================================================
+     */
+    function showToast(text, bgClass = "bg-indigo-600", iconClass = "fa-star", duration = 2200) {
+        const banner = document.getElementById('toast-banner');
+        const icon = document.getElementById('toast-icon');
+        const txt = document.getElementById('toast-text');
+
+        banner.className = `fixed top-24 left-1/2 -translate-x-1/2 z-40 px-6 py-3.5 rounded-2xl shadow-2xl font-display text-lg md:text-2xl font-bold text-white border-2 border-white/40 flex items-center gap-3 modal-pop text-center max-w-xl ${bgClass}`;
+        icon.className = `fa-solid ${iconClass}`;
+        txt.textContent = text;
+        banner.classList.remove('hidden');
+
+        clearTimeout(banner._timer);
+        banner._timer = setTimeout(() => {
+            banner.classList.add('hidden');
+        }, duration);
+    }
+
+    function updateHUD() {
+        // Question usage counter
+        document.getElementById('question-counter-badge').textContent = `${state.usedQuestionIndices.length} / ${QUESTION_BANK.length}`;
+
+        // Scoreboard cards
+        const sb = document.getElementById('scoreboard-panel');
+        sb.innerHTML = '';
+
+        state.players.forEach((p, idx) => {
+            const isActive = (idx === state.currentPlayerIndex);
+            const card = document.createElement('div');
+            card.className = `w-full rounded-2xl p-2.5 transition-all border-2 ${
+                isActive
+                    ? `bg-white shadow-xl ${p.border} scale-[1.01]`
+                    : 'bg-white/85 border-transparent opacity-85'
+            }`;
+            card.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="w-9 h-9 rounded-xl ${p.badgeBg} text-white flex items-center justify-center text-base shadow shrink-0">
+                            <i class="fa-solid ${p.icon}"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-display font-bold text-slate-800 text-sm md:text-base truncate flex items-center gap-1.5">
+                                ${p.name}
+                                ${isActive ? '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0"></span>' : ''}
+                            </div>
+                            <div class="text-[11px] font-bold text-slate-500">
+                                Kotak: <span class="text-indigo-600 font-extrabold">${p.position}/${state.boardSize}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0 bg-amber-50 px-2 py-0.5 rounded-xl border border-amber-200">
+                        <div class="text-[9px] font-extrabold text-amber-700 uppercase">Poin</div>
+                        <div class="font-display font-bold text-sm md:text-base text-amber-600 leading-none">${p.score}</div>
+                    </div>
+                </div>
+            `;
+            sb.appendChild(card);
+        });
+
+        // Active Turn Box
+        const activePlayer = state.players[state.currentPlayerIndex];
+        const turnCard = document.getElementById('active-turn-card');
+        turnCard.className = `bg-white/95 backdrop-blur-md rounded-3xl p-3.5 md:p-4 shadow-2xl border-4 ${activePlayer.border} transition-all`;
+
+        const avatar = document.getElementById('active-player-avatar');
+        avatar.className = `w-12 h-12 rounded-2xl ${activePlayer.badgeBg} flex items-center justify-center text-white text-xl font-bold shadow-md shrink-0`;
+        avatar.innerHTML = `<i class="fa-solid ${activePlayer.icon}"></i>`;
+
+        document.getElementById('active-player-name').textContent = activePlayer.name;
+
+        const rollBtn = document.getElementById('roll-dice-btn');
+        if (state.phase === 'IDLE') {
+            rollBtn.disabled = false;
+            rollBtn.classList.add('animate-roll-ready');
+            document.getElementById('game-status-instruction').textContent = "Tekan tombol dadu untuk mulai giliran!";
+        } else {
+            rollBtn.disabled = true;
+            rollBtn.classList.remove('animate-roll-ready');
+        }
+    }
+
+    // Fetch next non-repeating question from the 40-question pool
+    function getNextQuestion() {
+        if (state.usedQuestionIndices.length >= QUESTION_BANK.length) {
+            // All 40 questions used -> reset pool cleanly
+            state.usedQuestionIndices = [];
+            showToast("Semua 40 soal telah terpakai! Mengacak ulang bank soal...", "bg-purple-600", "fa-arrows-rotate", 2500);
+        }
+
+        const available = [];
+        for (let i = 0; i < QUESTION_BANK.length; i++) {
+            if (!state.usedQuestionIndices.includes(i)) available.push(i);
+        }
+
+        const randomIdx = available[Math.floor(Math.random() * available.length)];
+        state.usedQuestionIndices.push(randomIdx);
+        updateHUD();
+
+        const rawQ = QUESTION_BANK[randomIdx];
+
+        // Shuffle A, B, C, D options using Fisher-Yates algorithm
+        const indexedOptions = rawQ.options.map((text, idx) => ({
+            text,
+            isCorrect: idx === rawQ.correctIndex
+        }));
+
+        for (let i = indexedOptions.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [indexedOptions[i], indexedOptions[j]] = [indexedOptions[j], indexedOptions[i]];
+        }
+
+        return {
+            number: state.usedQuestionIndices.length,
+            topic: rawQ.topic,
+            question: rawQ.question,
+            shuffledOptions: indexedOptions,
+            explanation: rawQ.explanation
+        };
+    }
+
+    // Open Question Modal for a specific mission context
+    function triggerQuestionModal(missionContext) {
+        state.phase = 'QUESTION';
+        state.currentMissionContext = missionContext;
+        updateHUD();
+
+        const qObj = getNextQuestion();
+        state.currentQuestionObj = qObj;
+
+        const activePlayer = state.players[state.currentPlayerIndex];
+        const modal = document.getElementById('question-modal');
+        const headerBg = document.getElementById('modal-header-bg');
+        const missionIcon = document.getElementById('modal-mission-icon');
+        const missionBadge = document.getElementById('modal-mission-badge');
+        const missionTitle = document.getElementById('modal-mission-title');
+
+        // Customize header based on mission type
+        if (missionContext.type === 'DICE') {
+            headerBg.className = "bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-4 text-white flex flex-wrap items-center justify-between gap-2";
+            missionIcon.innerHTML = '<i class="fa-solid fa-dice"></i>';
+            missionBadge.textContent = `TANTANGAN LANGKAH DADU (ANGKA ${state.lastDiceValue})`;
+            missionTitle.textContent = `Jawab benar untuk maju ${state.lastDiceValue} langkah!`;
+        } else if (missionContext.type === 'LADDER') {
+            headerBg.className = "bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-4 text-white flex flex-wrap items-center justify-between gap-2";
+            missionIcon.innerHTML = '<i class="fa-solid fa-stairs"></i>';
+            missionBadge.textContent = "MISI TANGGA NAIK!";
+            missionTitle.textContent = `Jawab benar untuk naik dari kotak ${missionContext.from} ke ${missionContext.to}!`;
+        } else if (missionContext.type === 'SNAKE') {
+            headerBg.className = "bg-gradient-to-r from-rose-600 to-red-600 px-6 py-4 text-white flex flex-wrap items-center justify-between gap-2";
+            missionIcon.innerHTML = '<i class="fa-solid fa-staff-snake"></i>';
+            missionBadge.textContent = "MISI PENYELAMAT ULAR!";
+            missionTitle.textContent = `Jawab benar agar selamat & tidak turun ke kotak ${missionContext.to}!`;
+        } else if (missionContext.type === 'STAR') {
+            headerBg.className = "bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-4 text-white flex flex-wrap items-center justify-between gap-2";
+            missionIcon.innerHTML = '<i class="fa-solid fa-star"></i>';
+            missionBadge.textContent = "KOTAK MISI BINTANG BONUS!";
+            missionTitle.textContent = "Jawab benar untuk +150 Poin & Bonus Maju 2 Langkah!";
+        }
+
+        document.getElementById('modal-player-name').textContent = activePlayer.name;
+        document.getElementById('question-topic-tag').innerHTML = `<i class="fa-solid fa-tag mr-1"></i> Topic: ${qObj.topic}`;
+        document.getElementById('question-number-label').textContent = `Soal ke-${qObj.number} dari 40`;
+        document.getElementById('question-text').textContent = qObj.question;
+
+        // Hide previous feedback
+        document.getElementById('feedback-box').classList.add('hidden');
+
+        // Render A, B, C, D buttons
+        const optionsGrid = document.getElementById('options-grid');
+        optionsGrid.innerHTML = '';
+        const letters = ['A', 'B', 'C', 'D'];
+
+        qObj.shuffledOptions.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = "option-choice-btn btn-ifp text-left p-3 md:p-4 rounded-2xl bg-white hover:bg-indigo-50 border-2 border-slate-300 hover:border-indigo-500 flex items-center gap-3 transition-all";
+            btn.innerHTML = `
+                <span class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 font-display font-bold text-lg md:text-xl flex items-center justify-center shrink-0">
+                    ${letters[idx]}
+                </span>
+                <span class="font-bold text-sm md:text-base lg:text-lg text-slate-800 leading-snug">${opt.text}</span>
+            `;
+            btn.addEventListener('click', () => handleAnswerSelection(idx, opt.isCorrect, btn));
+            optionsGrid.appendChild(btn);
+        });
+
+        modal.classList.remove('hidden');
+    }
+
+    let lastAnswerWasCorrect = false;
+
+    function handleAnswerSelection(selectedIdx, isCorrect, clickedBtn) {
+        // Prevent double tapping
+        const allBtns = document.querySelectorAll('.option-choice-btn');
+        allBtns.forEach(b => b.disabled = true);
+
+        lastAnswerWasCorrect = isCorrect;
+        const qObj = state.currentQuestionObj;
+        const activePlayer = state.players[state.currentPlayerIndex];
+
+        // Highlight correct and wrong answers clearly
+        allBtns.forEach((btn, idx) => {
+            const opt = qObj.shuffledOptions[idx];
+            if (opt.isCorrect) {
+                btn.className = "option-choice-btn text-left p-3 md:p-4 rounded-2xl bg-emerald-100 border-4 border-emerald-500 flex items-center gap-3";
+                btn.querySelector('span:first-child').className = "w-10 h-10 rounded-xl bg-emerald-600 text-white font-display font-bold text-lg md:text-xl flex items-center justify-center shrink-0";
+            } else if (idx === selectedIdx && !isCorrect) {
+                btn.className = "option-choice-btn text-left p-3 md:p-4 rounded-2xl bg-rose-100 border-4 border-rose-500 flex items-center gap-3";
+                btn.querySelector('span:first-child').className = "w-10 h-10 rounded-xl bg-rose-600 text-white font-display font-bold text-lg md:text-xl flex items-center justify-center shrink-0";
+            } else {
+                btn.classList.add('opacity-50');
+            }
+        });
+
+        const feedbackBox = document.getElementById('feedback-box');
+        const feedbackIcon = document.getElementById('feedback-icon');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackExp = document.getElementById('feedback-explanation');
+
+        if (isCorrect) {
+            sfx.correct();
+            activePlayer.score += 100;
+            feedbackBox.className = "rounded-2xl p-4 md:p-5 border-2 bg-emerald-50 border-emerald-400 text-emerald-950 modal-pop";
+            feedbackIcon.className = "w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-2xl shrink-0";
+            feedbackIcon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+            feedbackTitle.textContent = "Awesome! Jawaban Benar! (+100 Poin)";
+        } else {
+            sfx.wrong();
+            feedbackBox.className = "rounded-2xl p-4 md:p-5 border-2 bg-rose-50 border-rose-400 text-rose-950 modal-pop";
+            feedbackIcon.className = "w-12 h-12 rounded-2xl bg-rose-500 text-white flex items-center justify-center text-2xl shrink-0";
+            feedbackIcon.innerHTML = '<i class="fa-solid fa-circle-xmark"></i>';
+            feedbackTitle.textContent = "Oops! Jawaban Kurang Tepat";
+        }
+
+        feedbackExp.textContent = qObj.explanation;
+        feedbackBox.classList.remove('hidden');
+        updateHUD();
+    }
+
+    // Continue button inside Question Modal -> executes board movement based on mission & answer
+    document.getElementById('continue-after-answer-btn').addEventListener('click', async () => {
+        document.getElementById('question-modal').classList.add('hidden');
+        const ctx = state.currentMissionContext;
+        const player = state.players[state.currentPlayerIndex];
+        state.phase = 'MOVING';
+        updateHUD();
+
+        if (ctx.type === 'DICE') {
+            if (lastAnswerWasCorrect) {
+                let target = player.position + state.lastDiceValue;
+                if (target > state.boardSize) {
+                    // Bounce back rule if exceeding finish tile
+                    const excess = target - state.boardSize;
+                    target = state.boardSize - excess;
+                }
+                showToast(`${player.name} maju ${state.lastDiceValue} langkah!`, "bg-emerald-600", "fa-shoe-prints");
+                await animatePawnSteps(state.currentPlayerIndex, player.position, target);
+                player.position = target;
+                updateHUD();
+
+                // Check Victory
+                if (player.position === state.boardSize) {
+                    triggerVictory(player);
+                    return;
+                }
+
+                // Check Special Tile (Ladder, Snake, or Star Mission)
+                await checkSpecialTileLanding();
+            } else {
+                showToast(`${player.name} tetap di kotak ${player.position}.`, "bg-rose-600", "fa-ban");
+                endTurn();
+            }
+        } else if (ctx.type === 'LADDER') {
+            if (lastAnswerWasCorrect) {
+                sfx.ladder();
+                player.score += 50;
+                showToast(`Hebat! ${player.name} naik tangga ke kotak ${ctx.to}! (+50 Poin)`, "bg-emerald-600", "fa-arrow-trend-up");
+                await hopToTile(state.currentPlayerIndex, ctx.to, 550);
+                player.position = ctx.to;
+                updateHUD();
+                if (player.position === state.boardSize) {
+                    triggerVictory(player);
+                    return;
+                }
+            } else {
+                showToast(`Gagal naik tangga! Tetap di kotak ${player.position}.`, "bg-slate-700", "fa-circle-info");
+            }
+            endTurn();
+        } else if (ctx.type === 'SNAKE') {
+            if (lastAnswerWasCorrect) {
+                player.score += 50;
+                showToast(`Selamat! ${player.name} berhasil menghindari ular! (+50 Poin)`, "bg-emerald-600", "fa-shield-halved");
+            } else {
+                sfx.snake();
+                showToast(`Oh tidak! ${player.name} turun ke kotak ${ctx.to}!`, "bg-rose-600", "fa-arrow-trend-down");
+                await hopToTile(state.currentPlayerIndex, ctx.to, 550);
+                player.position = ctx.to;
+                updateHUD();
+            }
+            endTurn();
+        } else if (ctx.type === 'STAR') {
+            if (lastAnswerWasCorrect) {
+                player.score += 150;
+                const bonusTarget = Math.min(state.boardSize, player.position + 2);
+                showToast(`Bonus Misi! +150 Poin & maju 2 langkah ke kotak ${bonusTarget}!`, "bg-amber-500", "fa-star");
+                await animatePawnSteps(state.currentPlayerIndex, player.position, bonusTarget);
+                player.position = bonusTarget;
+                updateHUD();
+                if (player.position === state.boardSize) {
+                    triggerVictory(player);
+                    return;
+                }
+            } else {
+                showToast(`Misi bintang terlewat, tetap di kotak ${player.position}.`, "bg-slate-700", "fa-star-half-stroke");
+            }
+            endTurn();
+        }
+    });
+
+    async function checkSpecialTileLanding() {
+        const player = state.players[state.currentPlayerIndex];
+        const pos = player.position;
+
+        if (state.ladders[pos]) {
+            sfx.mission();
+            showToast("Mendarat di TANGGA! Jawab soal untuk naik!", "bg-emerald-600", "fa-stairs", 1600);
+            setTimeout(() => {
+                triggerQuestionModal({ type: 'LADDER', from: pos, to: state.ladders[pos] });
+            }, 900);
+        } else if (state.snakes[pos]) {
+            sfx.mission();
+            showToast("Mendarat di ULAR! Jawab soal penyelamat!", "bg-rose-600", "fa-staff-snake", 1600);
+            setTimeout(() => {
+                triggerQuestionModal({ type: 'SNAKE', from: pos, to: state.snakes[pos] });
+            }, 900);
+        } else if (state.starTiles.includes(pos)) {
+            sfx.mission();
+            showToast("KOTAK MISI BINTANG! Tantangan bonus!", "bg-amber-500", "fa-star", 1600);
+            setTimeout(() => {
+                triggerQuestionModal({ type: 'STAR', from: pos });
+            }, 900);
+        } else {
+            endTurn();
+        }
+    }
+
+    function endTurn() {
+        // Reset pawn idle rotation
+        const prevPawn = pawnMeshes[state.currentPlayerIndex];
+        if (prevPawn) {
+            prevPawn.rotation.y = 0;
+            positionPawnAtTile(state.currentPlayerIndex, state.players[state.currentPlayerIndex].position, false);
+        }
+
+        state.currentPlayerIndex = (state.currentPlayerIndex + 1) % state.players.length;
+        state.phase = 'IDLE';
+        document.getElementById('dice-result-pill').classList.add('hidden');
+        updateHUD();
+    }
+
+    function triggerVictory(winner) {
+        state.phase = 'VICTORY';
+        winner.score += 300; // Finish bonus
+        sfx.victory();
+        updateHUD();
+
+        document.getElementById('winner-name-display').textContent = `${winner.name} Juara!`;
+
+        // Sort players by position first, then score
+        const ranked = [...state.players].sort((a, b) => {
+            if (b.position !== a.position) return b.position - a.position;
+            return b.score - a.score;
+        });
+
+        const lb = document.getElementById('final-leaderboard');
+        lb.innerHTML = '';
+        ranked.forEach((p, idx) => {
+            const medalColors = ['bg-amber-400 text-amber-950', 'bg-slate-300 text-slate-800', 'bg-orange-300 text-orange-950', 'bg-slate-100 text-slate-600'];
+            const row = document.createElement('div');
+            row.className = "flex items-center justify-between bg-slate-50 p-3.5 rounded-2xl border-2 border-slate-200";
+            row.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl ${medalColors[idx]} font-display font-bold text-lg flex items-center justify-center">
+                        #${idx + 1}
+                    </span>
+                    <div class="w-10 h-10 rounded-xl ${p.badgeBg} text-white flex items-center justify-center">
+                        <i class="fa-solid ${p.icon}"></i>
+                    </div>
+                    <div>
+                        <div class="font-display font-bold text-lg text-slate-800">${p.name}</div>
+                        <div class="text-xs font-bold text-slate-500">Posisi Akhir: Kotak ${p.position}/${state.boardSize}</div>
+                    </div>
+                </div>
+                <div class="font-display font-bold text-xl text-indigo-600">
+                    ${p.score} Poin
+                </div>
+            `;
+            lb.appendChild(row);
+        });
+
+        document.getElementById('victory-modal').classList.remove('hidden');
+        startConfetti();
+    }
+
+    /**
+     * =========================================================================
+     * 7. EVENT LISTENERS (START, ROLL DICE, AUDIO, RESET, CONFETTI)
+     * =========================================================================
+     */
+    document.getElementById('start-game-btn').addEventListener('click', () => {
+        sfx.init();
+        sfx.correct();
+
+        state.players = [];
+        for (let i = 0; i < state.playerCount; i++) {
+            const preset = TEAM_PRESETS[i];
+            const rawName = document.getElementById(`player-name-input-${i}`).value.trim();
+            state.players.push({
+                name: rawName || preset.name,
+                colorHex: preset.colorHex,
+                threeColor: preset.threeColor,
+                badgeBg: preset.badgeBg,
+                border: preset.border,
+                icon: preset.icon,
+                position: 1,
+                score: 0
+            });
+        }
+
+        state.currentPlayerIndex = 0;
+        state.usedQuestionIndices = [];
+        state.phase = 'IDLE';
+
+        document.getElementById('setup-screen').classList.add('hidden');
+        document.getElementById('game-hud').classList.remove('hidden');
+
+        initThreeJS();
+        spawn3DPawns();
+        updateHUD();
+        animateLoop();
+    });
+
+    document.getElementById('roll-dice-btn').addEventListener('click', async () => {
+        if (state.phase !== 'IDLE') return;
+        state.phase = 'ROLLING';
+        updateHUD();
+
+        const diceVal = Math.floor(Math.random() * 6) + 1;
+        state.lastDiceValue = diceVal;
+
+        document.getElementById('game-status-instruction').textContent = "Melempar dadu 3D...";
+        sfx.diceRoll();
+
+        await animate3DDiceRoll(diceVal);
+
+        const pill = document.getElementById('dice-result-pill');
+        pill.textContent = `Dadu: ${diceVal}`;
+        pill.classList.remove('hidden');
+
+        // Trigger Question Modal before moving!
+        triggerQuestionModal({ type: 'DICE', steps: diceVal });
+    });
+
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+        sfx.step();
+        resetCamera();
+    });
+
+    document.getElementById('audio-toggle-btn').addEventListener('click', () => {
+        const isMuted = sfx.toggleMute();
+        const icon = document.getElementById('audio-icon');
+        icon.className = isMuted
+            ? "fa-solid fa-volume-xmark text-rose-500"
+            : "fa-solid fa-volume-high text-emerald-600";
+    });
+
+    function returnToMainMenu() {
+        stopConfetti();
+        document.getElementById('victory-modal').classList.add('hidden');
+        document.getElementById('question-modal').classList.add('hidden');
+        document.getElementById('game-hud').classList.add('hidden');
+        document.getElementById('setup-screen').classList.remove('hidden');
+        state.phase = 'SETUP';
+    }
+
+    document.getElementById('restart-game-btn').addEventListener('click', returnToMainMenu);
+    document.getElementById('play-again-btn').addEventListener('click', returnToMainMenu);
+
+    // Lightweight 2D Celebration Confetti Overlay
+    let confettiAnimId = null;
+    function startConfetti() {
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const pieces = Array.from({ length: 120 }, () => ({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height - canvas.height,
+            w: 10 + Math.random() * 8,
+            h: 6 + Math.random() * 6,
+            color: ['#ef4444', '#3b82f6', '#10b981', '#facc15', '#a855f7'][Math.floor(Math.random() * 5)],
+            vy: 2.5 + Math.random() * 4,
+            vx: (Math.random() - 0.5) * 2.5,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.15
+        }));
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            pieces.forEach(p => {
+                p.y += p.vy;
+                p.x += p.vx;
+                p.rot += p.vRot;
+                if (p.y > canvas.height) p.y = -20;
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                ctx.restore();
+            });
+            confettiAnimId = requestAnimationFrame(draw);
+        }
+        draw();
+    }
+
+    function stopConfetti() {
+        if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    </script>
+</body>
+</html>
